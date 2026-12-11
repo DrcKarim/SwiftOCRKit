@@ -214,3 +214,4 @@ Please keep changes focused and consistent with the existing API style.
 MIT License  
 Copyright (c) 2026
 **Made with ❤️ by [Karim Bouchaane](https://github.com/DrcKarim)**
+**By Max Harper**

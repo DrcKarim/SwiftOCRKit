@@ -6,26 +6,67 @@
 //
 
 import Vision
+import CoreImage
 
 public enum VisionOCR {
 
+    // MARK: - CGImage
+
     /// Recognize text from a CGImage with default configuration
     public static func recognizeText(from cgImage: CGImage) async throws -> String {
-        try await recognizeText(from: cgImage, configuration: VisionOCRConfiguration())
+        try await recognizeText(
+            from: cgImage,
+            configuration: VisionOCRConfiguration()
+        )
     }
-    
+
     /// Recognize text from a CGImage with custom configuration
     public static func recognizeText(
         from cgImage: CGImage,
         configuration: VisionOCRConfiguration
     ) async throws -> String {
+        try await performOCR(
+            handler: VNImageRequestHandler(cgImage: cgImage, options: [:]),
+            configuration: configuration
+        )
+    }
+
+    // MARK: - CIImage
+
+    /// Recognize text from a CIImage with default configuration
+    public static func recognizeText(from ciImage: CIImage) async throws -> String {
+        try await recognizeText(
+            from: ciImage,
+            configuration: VisionOCRConfiguration()
+        )
+    }
+
+    /// Recognize text from a CIImage with custom configuration
+    public static func recognizeText(
+        from ciImage: CIImage,
+        configuration: VisionOCRConfiguration
+    ) async throws -> String {
+        try await performOCR(
+            handler: VNImageRequestHandler(ciImage: ciImage, options: [:]),
+            configuration: configuration
+        )
+    }
+
+    // MARK: - OCR Processing
+
+    private static func performOCR(
+        handler: VNImageRequestHandler,
+        configuration: VisionOCRConfiguration
+    ) async throws -> String {
+
         try await withCheckedThrowingContinuation { continuation in
+
             var resumed = false
-            
+
             let request = VNRecognizeTextRequest { request, error in
                 guard !resumed else { return }
                 resumed = true
-                
+
                 if let error = error {
                     continuation.resume(
                         throwing: VisionOCRError.visionError(error)
@@ -33,7 +74,9 @@ public enum VisionOCR {
                     return
                 }
 
-                let observations = request.results as? [VNRecognizedTextObservation] ?? []
+                let observations =
+                    request.results as? [VNRecognizedTextObservation] ?? []
+
                 let text = observations
                     .compactMap { $0.topCandidates(1).first?.string }
                     .joined(separator: "\n")
@@ -44,18 +87,18 @@ public enum VisionOCR {
             request.recognitionLevel = configuration.recognitionLevel
             request.usesLanguageCorrection = configuration.usesLanguageCorrection
             request.minimumTextHeight = configuration.minimumTextHeight
-            
-            if !configuration.recognitionLanguages.isEmpty {
-                request.recognitionLanguages = configuration.recognitionLanguages
-            }
 
-            let handler = VNImageRequestHandler(cgImage: cgImage)
+            if !configuration.recognitionLanguages.isEmpty {
+                request.recognitionLanguages =
+                    configuration.recognitionLanguages
+            }
 
             do {
                 try handler.perform([request])
             } catch {
                 guard !resumed else { return }
                 resumed = true
+
                 continuation.resume(
                     throwing: VisionOCRError.visionError(error)
                 )
@@ -64,53 +107,77 @@ public enum VisionOCR {
     }
 }
 
+// MARK: - UIImage Support
+
 #if canImport(UIKit)
+
 import UIKit
 
 public extension VisionOCR {
+
     /// Recognize text from a UIImage with default configuration
     static func recognizeText(from image: UIImage) async throws -> String {
         guard let cgImage = image.cgImage else {
             throw VisionOCRError.invalidImage
         }
+
         return try await recognizeText(from: cgImage)
     }
-    
+
     /// Recognize text from a UIImage with custom configuration
     static func recognizeText(
         from image: UIImage,
         configuration: VisionOCRConfiguration
     ) async throws -> String {
+
         guard let cgImage = image.cgImage else {
             throw VisionOCRError.invalidImage
         }
-        return try await recognizeText(from: cgImage, configuration: configuration)
+
+        return try await recognizeText(
+            from: cgImage,
+            configuration: configuration
+        )
     }
 }
+
 #endif
 
+// MARK: - NSImage Support
+
 #if canImport(AppKit)
+
 import AppKit
 
 public extension VisionOCR {
+
     /// Recognize text from an NSImage with default configuration
     static func recognizeText(from image: NSImage) async throws -> String {
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+
+        guard let tiffData = image.tiffRepresentation,
+              let ciImage = CIImage(data: tiffData) else {
             throw VisionOCRError.invalidImage
         }
-        return try await recognizeText(from: cgImage)
+
+        return try await recognizeText(from: ciImage)
     }
-    
+
     /// Recognize text from an NSImage with custom configuration
     static func recognizeText(
         from image: NSImage,
         configuration: VisionOCRConfiguration
     ) async throws -> String {
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+
+        guard let tiffData = image.tiffRepresentation,
+              let ciImage = CIImage(data: tiffData) else {
             throw VisionOCRError.invalidImage
         }
-        return try await recognizeText(from: cgImage, configuration: configuration)
+
+        return try await recognizeText(
+            from: ciImage,
+            configuration: configuration
+        )
     }
 }
-#endif
 
+#endif

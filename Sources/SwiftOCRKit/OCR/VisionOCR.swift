@@ -154,12 +154,17 @@ public extension VisionOCR {
     /// Recognize text from an NSImage with default configuration
     static func recognizeText(from image: NSImage) async throws -> String {
 
-        guard let tiffData = image.tiffRepresentation,
-              let ciImage = CIImage(data: tiffData) else {
+        var rect = CGRect(origin: .zero, size: image.size)
+
+        guard let cgImage = image.cgImage(
+            forProposedRect: &rect,
+            context: nil,
+            hints: nil
+        ) else {
             throw VisionOCRError.invalidImage
         }
 
-        return try await recognizeText(from: ciImage)
+        return try await recognizeText(from: CIImage(cgImage: cgImage))
     }
 
     /// Recognize text from an NSImage with custom configuration
@@ -168,13 +173,18 @@ public extension VisionOCR {
         configuration: VisionOCRConfiguration
     ) async throws -> String {
 
-        guard let tiffData = image.tiffRepresentation,
-              let ciImage = CIImage(data: tiffData) else {
+        var rect = CGRect(origin: .zero, size: image.size)
+
+        guard let cgImage = image.cgImage(
+            forProposedRect: &rect,
+            context: nil,
+            hints: nil
+        ) else {
             throw VisionOCRError.invalidImage
         }
 
         return try await recognizeText(
-            from: ciImage,
+            from: CIImage(cgImage: cgImage),
             configuration: configuration
         )
     }

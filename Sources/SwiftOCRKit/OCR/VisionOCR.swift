@@ -145,7 +145,7 @@ public extension VisionOCR {
 
 // MARK: - NSImage Support
 
-#if canImport(AppKit)
+#if os(macOS) && !targetEnvironment(macCatalyst)
 
 import AppKit
 
